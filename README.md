@@ -22,6 +22,17 @@
 
 外圈是伏羲先天八卦，当中是太极。它们是画，不带字。
 
+比如「道」，号码是 9053。一位数四画，从左到右值 8、4、2、1，亮着的加起来：
+
+| | | |
+|---|---|---|
+| 9 | ●○○● | 8 + 1 |
+| 0 | ○○○○ | |
+| 5 | ○●○● | 4 + 1 |
+| 3 | ○○●● | 2 + 1 |
+
+四四十六画，绕一圈，就是上面那朵最外头的一圈。
+
 ## 怎么玩
 
 1. 打开网页，写一句。
@@ -48,11 +59,17 @@
 
 试过：一圈到三十六圈，每种长短三张（原图、缩小压成 JPEG、再压狠一点），共一百零八张，网页和 Python 各读一遍，全对。
 
+## 随便用
+
+拿去用，拿去改，拿去做别的都行，[MIT 许可](LICENSE)。做出好玩的，欢迎来说一声。
+
 ## English
 
 Each ring is one character: sixteen strokes, clockwise from the white dot, light for 1 and dark for 0, spelling its UTF-16 code. Rings are read from the outside in, and each one starts one stroke later than the last. The trigrams and the taiji are decoration.
 
 Everything happens in one HTML file on your own device; nothing is uploaded. It is a script, not encryption, and not a QR code. Use the original picture: compression and scaling are fine, cropping is not.
+
+MIT licensed. Use it, change it, make something of it.
 
 ---
 
