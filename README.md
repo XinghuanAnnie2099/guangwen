@@ -6,7 +6,11 @@
 
 *Guangwen: write a sentence as rings of light, and read it back from the picture*
 
-[**打开试试 · Try it**](https://xinghuanannie2099.github.io/guangwen/) · [写法 · Format](FORMAT.md)
+### 打开就能玩 · Try it online
+
+**https://xinghuanannie2099.github.io/guangwen/**
+
+手机、电脑都行，不用装，不用登录
 
 <img src="preview.jpg" width="560" alt="道可道，非常道。名可名，非常名。">
 
@@ -39,7 +43,7 @@
 2. 手机点「存下来」再长按图片，电脑点「复制」，发给朋友。
 3. 朋友点「读一张」，选那张图，它一个字一个字念出来。
 
-中文、外文、标点、表情都行。一朵最多三十六圈，再长就往下接着开，一张图最多五百四十圈。
+什么文字都能写：中文、English、日本語、한국어，标点和表情也行。一朵最多三十六圈，再长就往下接着开，一张图最多五百四十圈。
 
 写的字只在你自己的手机或电脑里变成光，不上传。整个网页就一个文件，不联网也能用。
 

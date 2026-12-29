@@ -85,21 +85,39 @@
   button:hover { background: rgba(200, 195, 255, .32); }
   #copy { color: #241c62; background: linear-gradient(100deg, #d5ccff, #bcd0ff); }
 
-  #toast { height: 22px; font-size: 14px; letter-spacing: .06em; opacity: 0; transition: opacity .5s; }
+  #foot { display: grid; justify-items: center; height: 22px; font-size: 14px; letter-spacing: .06em; white-space: nowrap; }
+  #foot > * { grid-area: 1 / 1; transition: opacity .5s; }
+  #toast { opacity: 0; }
   #toast.on { opacity: .85; }
+  #languages { opacity: .6; }
+  #toast.on + #languages { opacity: 0; }
 
   /* the small round button, and the card behind it */
   #about {
     position: fixed;
-    top: 2.4vh;
-    right: 18px;
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    border-radius: 50%;
-    font: italic 500 17px Georgia, serif;
+    top: 2vh;
+    right: 14px;
+    display: grid;
+    justify-items: center;
+    gap: 5px;
+    padding: 4px;
+    font-size: 14px;
+    letter-spacing: .1em;
+    text-indent: .1em;
+    background: none;
     z-index: 3;
   }
+  #about b {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    font: italic 500 17px Georgia, serif;
+    text-indent: 0;
+    background: rgba(190, 185, 255, .2);
+  }
+  #about:hover b { background: rgba(200, 195, 255, .36); }
   #card {
     position: fixed;
     inset: 0;
@@ -163,7 +181,7 @@
   <h1>光文</h1>
   <p>亮为阳，暗为阴，十六画成一个字</p>
 </header>
-<button id="about" aria-label="关于">i</button>
+<button id="about"><b>i</b>说明</button>
 
 <canvas id="disc" width="2000" height="2000"></canvas>
 <div id="pages"></div>
@@ -174,7 +192,10 @@
   <button id="save">存下来</button>
   <button id="read">读一张</button>
 </div>
-<div id="toast"></div>
+<div id="foot">
+  <div id="toast"></div>
+  <div id="languages">什么文字都能写：中文 · English · 日本語 · 한국어 · ♡</div>
+</div>
 <input id="file" type="file" accept="image/*" multiple hidden>
 
 <div id="card"><div>
