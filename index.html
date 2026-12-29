@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><title>光文 · 一阴一阳</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;color:#eceaff;font-family:"HarmonyOS Sans SC","MiSans","PingFang SC","Microsoft YaHei UI",sans-serif}
+body{background:radial-gradient(60vw 60vw at 22% 24%,rgba(120,90,220,.20),transparent),radial-gradient(60vw 60vw at 80% 76%,rgba(220,110,190,.16),transparent),radial-gradient(circle at 50% 44%,#2b2270,#130f3a 62%,#090720);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:2.2vh 16px 3vh}
+#disc{mix-blend-mode:lighten;width:min(94vw,calc(100vh - 262px));aspect-ratio:1;-webkit-mask:radial-gradient(circle,#000 68.5%,transparent 71%);mask:radial-gradient(circle,#000 68.5%,transparent 71%)}
+#turn{height:22px;display:flex;gap:10px;align-items:center}#turn i{width:8px;height:8px;border-radius:9px;background:#fff;opacity:.28;cursor:pointer;transition:.3s}#turn i.on{opacity:.95;width:22px}
+#bar{width:min(760px,94vw);display:flex;gap:10px;align-items:center;padding:10px 10px 10px 22px;border-radius:30px;background:rgba(150,140,255,.13);border:1px solid rgba(210,205,255,.22);backdrop-filter:blur(18px)}
+#t{flex:1;min-width:0;height:28px;line-height:28px;max-height:84px;resize:none;border:0;outline:0;background:none;color:#fff;font:inherit;font-size:18px;letter-spacing:.04em}#t::placeholder{color:rgba(225,222,255,.5)}
+button{border:0;border-radius:20px;padding:10px 16px;font:inherit;font-size:15px;color:#eceaff;background:rgba(190,185,255,.16);cursor:pointer;white-space:nowrap;transition:.2s}button:hover{background:rgba(200,195,255,.32)}button.go{color:#241c62;background:linear-gradient(100deg,#d5ccff,#bcd0ff)}
+#say{height:22px;font-size:14px;opacity:0;transition:opacity .5s;letter-spacing:.06em}#say.on{opacity:.85}
+header{text-align:center}#who{position:fixed;top:2.4vh;right:18px;width:36px;height:36px;padding:0;border-radius:50%;font:italic 500 17px Georgia,serif;z-index:3}#card{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(9,7,32,.55);backdrop-filter:blur(8px);z-index:8}#card.on{display:flex}#card div{max-width:400px;padding:30px 32px;border-radius:26px;background:rgba(48,40,120,.86);border:1px solid rgba(210,205,255,.24)}#card h2{margin:0 0 16px;font-size:22px;font-weight:500;letter-spacing:.4em}#card p{margin:0 0 12px;font-size:16px;line-height:1.8}#card .by{margin:22px 0 0;text-align:right;letter-spacing:.06em;opacity:.85}h1{margin:0;font-size:30px;font-weight:500;letter-spacing:.5em;text-indent:.5em}header p{margin:6px 0 0;font-size:15px;letter-spacing:.12em;opacity:.78}
+body.over #disc{filter:brightness(1.35)}
+@media(max-width:620px){#bar{flex-wrap:wrap;padding:14px}#t{flex-basis:100%}button{flex:1}#disc{width:min(94vw,calc(100dvh - 320px))}}
+#big{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;gap:16px;padding:5vh 5vw;overflow:auto;background:rgba(9,7,32,.94);z-index:9}#big.on{display:flex}#big img{width:min(90vw,70vh);border-radius:22px;-webkit-touch-callout:default}#back{flex:none}#big p{margin:0;font-size:16px;letter-spacing:.06em}
+@media(hover:none){#copy{display:none}}
+</style></head><body>
+<header><h1>光文</h1><p>亮为阳，暗为阴，十六画成一个字</p></header><button id="who" aria-label="关于">i</button><div id="card"><div><h2>光文</h2><p>一圈一个字，从最外头往里念。</p><p>每一圈从小白点起，顺着钟走十六画，亮为阳，暗为阴，连起来就是这个字在 Unicode 里的号码。往里一圈，晚一画开头。</p><p>写的字只在你自己的手机或电脑里变成光，不上传。</p><p class="by">Claude · Zhen<br>2026.12.29</p></div></div>
+<canvas id="disc" width="2000" height="2000"></canvas><div id="turn"></div>
+<div id="bar"><textarea id="t" rows="1" placeholder="写一句" spellcheck="false" maxlength="540"></textarea><button class="go" id="copy">复制</button><button id="save">存下来</button><button id="read">读一张</button></div>
+<div id="say"></div><div id="big"><p>长按图片，存下来，发给朋友</p><img id="pic" alt="光文"><button id="back">回去</button></div><input id="f" type="file" accept="image/*" multiple hidden>
+<script>
+const S=2000,C=1000,TAU=Math.PI*2,U=TAU/16,MOST=36,$=i=>document.getElementById(i);
+// where everything sits, for n rings. Sixteen rings is the first one ever written, and stays readable.
+function geo(n){const step=n<2?0:Math.min(95,742.5/(n-1)),inner=n>=9?866-step*(n-1):123.5+(9-n)*22;return{step,room:step||95,inner,r:i=>inner+step*(n-1-i),a:i=>-Math.PI/2+i*U}}
+const units=s=>Array.from({length:s.length},(_,i)=>s.charCodeAt(i));   // sixteen lights each; a heart or a little face takes two rings
+const chunks=s=>{const o=[];for(let i=0;i<s.length;i+=MOST)o.push(s.slice(i,i+MOST));return o};
+const STOPS=[[0,[150,196,255]],[.35,[178,160,255]],[.7,[255,178,226]],[1,[255,226,178]]];
+const col=t=>{for(let i=1;i<4;i++)if(t<=STOPS[i][0]){const[a,A]=STOPS[i-1],[b,B]=STOPS[i],k=(t-a)/(b-a);return A.map((v,j)=>v+(B[j]-v)*k|0)}return STOPS[3][1]};
+let seed=1;const R=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+let sky;function drawSky(x){if(!sky){sky=document.createElement('canvas');sky.width=sky.height=S;const y=sky.getContext('2d');seed=20261229;
+ let g=y.createRadialGradient(C,C,40,C,C,1380);g.addColorStop(0,'#3b2f86');g.addColorStop(.32,'#241c62');g.addColorStop(.7,'#130f3a');g.addColorStop(1,'#090720');y.fillStyle=g;y.fillRect(0,0,S,S);y.globalCompositeOperation='lighter';
+ for(const[a,b,r,c]of[[520,560,760,'120,90,220'],[1540,1380,820,'220,110,190'],[1450,430,620,'70,130,230'],[560,1560,640,'90,170,220']]){g=y.createRadialGradient(a,b,0,a,b,r);g.addColorStop(0,`rgba(${c},.17)`);g.addColorStop(1,`rgba(${c},0)`);y.fillStyle=g;y.fillRect(0,0,S,S)}
+ for(let i=0;i<900;i++){const q=R(),px=R()*S,py=R()*S,far=Math.hypot(px-C,py-C)>900;y.fillStyle=`rgba(${215+R()*40|0},${215+R()*30|0},255,${far?.08+q*q*.6:.05+q*.14})`;y.beginPath();y.arc(px,py,.5+q*q*q*(far?2.6:1.2),0,7);y.fill()}gua(y)}
+ x.globalCompositeOperation='source-over';x.shadowBlur=0;x.drawImage(sky,0,0)}
+function ribbon(x,r,a0,a1,w,c,al,sw,ph){const n=Math.max(24,(a1-a0)*r/5|0),o=[],q=[];for(let k=0;k<=n;k++){const t=k/n,a=a0+(a1-a0)*t,p=w*(.16+.84*Math.pow(Math.sin(Math.PI*Math.pow(t,.72)),.8))*(1+.13*Math.sin(t*11+ph)),d=Math.min(sw,(a1-a0)*r/60)*Math.sin(t*5+ph);o.push([C+Math.cos(a)*(r+d+p/2),C+Math.sin(a)*(r+d+p/2)]);q.push([C+Math.cos(a)*(r+d-p/2),C+Math.sin(a)*(r+d-p/2)])}
+ x.beginPath();o.forEach((p,k)=>k?x.lineTo(...p):x.moveTo(...p));q.reverse().forEach(p=>x.lineTo(...p));x.closePath();x.fillStyle=`rgba(${c},${al})`;x.fill()}
+function drawRing(x,u,i){const n=u.length,G=geo(n),r=G.r(i),c=col(n<2?.7:i/(n-1)),b=u[i].toString(2).padStart(16,'0'),st=G.a(i),w=Math.min(21,Math.max(7.5,G.room*.345)),k0=G.room/49.5,sw=Math.min(3.2,G.room*.05);
+ seed=(u[i]*7919+i*104729+n)>>>0;R();x.globalCompositeOperation='lighter';x.shadowBlur=0;x.strokeStyle=`rgba(${c},.10)`;x.lineWidth=1.2;x.beginPath();x.arc(C,C,r,0,TAU);x.stroke();
+ let k=0;while(k<16){const a=st+k*U;if(b[k]=='0'){x.shadowBlur=0;x.fillStyle=`rgba(${c},.5)`;x.beginPath();x.arc(C+Math.cos(a+U/2)*r,C+Math.sin(a+U/2)*r,Math.min(2.6,1.6+k0),0,7);x.fill();k++;continue}
+  let e=k;while(e<16&&b[e]=='1')e++;const p=Math.min(.05,9/r),A=a+p,B=st+e*U-p,L=Math.min(1,(B-A)*r/160),W=w*(.7+.3*L),ph=R()*9;
+  x.shadowColor=`rgba(${c},.95)`;x.shadowBlur=Math.min(46,46*k0);ribbon(x,r,A,B,W,c,.42,sw,ph);x.shadowBlur=Math.min(14,14*k0);ribbon(x,r,A,B,W*.7,c,.36,sw,ph);x.shadowBlur=0;ribbon(x,r,A,B,W*.24,[255,255,255],.5,sw,ph);
+  x.fillStyle=`rgba(${c},.8)`;for(let m=0;m<(B-A)*r/36*Math.min(1,k0);m++){const z=A+(B-A)*R(),d=(R()-.5)*Math.min(38,G.room*.76);x.beginPath();x.arc(C+Math.cos(z)*(r+d),C+Math.sin(z)*(r+d),.6+R()*1.5,0,7);x.fill()}k=e}
+ x.shadowColor='#fff';x.shadowBlur=Math.min(26,26*k0);x.fillStyle='#fff';x.beginPath();x.arc(C+Math.cos(st)*r,C+Math.sin(st)*r,Math.min(6.4,3.6+2*k0),0,7);x.fill();x.shadowBlur=0;
+ if(i<n-1){x.strokeStyle='rgba(255,255,255,.34)';x.lineWidth=1.6;x.beginPath();for(let m=0;m<=30;m++){const v=m/30,q=st+U*v,z=r-G.step*(v*v*(3-2*v));x.lineTo(C+Math.cos(q)*z,C+Math.sin(q)*z)}x.stroke()}}
+// Fuxi's order: qian above, kun below, li to the left, kan to the right; the first line of each lies nearest the centre
+function gua(y){y.save();y.globalCompositeOperation='lighter';['111','011','010','001','000','100','101','110'].forEach((g,k)=>{y.save();y.translate(C,C);y.rotate(k*TAU/8);[...g].forEach((v,j)=>{const h=-(912+j*20);y.shadowColor='rgba(190,180,255,.9)';y.shadowBlur=16;y.fillStyle='rgba(226,220,255,.8)';const bar=(a,w)=>{y.beginPath();y.roundRect(a,h-4.5,w,9,4.5);y.fill()};if(v=='1')bar(-46,92);else{bar(-46,39);bar(7,39)}});y.restore()});y.restore()}
+function taiji(x,n){const z=Math.min(2.1,geo(Math.max(1,n)).inner/123.5),r=58*z,W='#f1efff',D='#1b1550',disc=(a,b,q,c)=>{x.fillStyle=c;x.beginPath();x.arc(a,b,q,0,TAU);x.fill()};
+ x.globalCompositeOperation='lighter';const g=x.createRadialGradient(C,C,0,C,C,112*z);g.addColorStop(0,'rgba(190,205,255,.7)');g.addColorStop(1,'rgba(120,120,255,0)');x.fillStyle=g;x.beginPath();x.arc(C,C,112*z,0,TAU);x.fill();x.globalCompositeOperation='source-over';
+ disc(C,C,r,D);x.fillStyle=W;x.beginPath();x.arc(C,C,r,Math.PI/2,Math.PI*1.5);x.fill();disc(C,C-r/2,r/2,W);disc(C,C+r/2,r/2,D);disc(C,C-r/2,r/7.5,D);disc(C,C+r/2,r/7.5,W);x.strokeStyle='rgba(225,220,255,.85)';x.lineWidth=2;x.beginPath();x.arc(C,C,r,0,TAU);x.stroke()}
+function drawFlower(x,n){return taiji(x,n);const z=Math.min(2.1,geo(Math.max(1,n)).inner/123.5);x.globalCompositeOperation='lighter';let g=x.createRadialGradient(C,C,0,C,C,112*z);g.addColorStop(0,'rgba(190,205,255,.7)');g.addColorStop(1,'rgba(120,120,255,0)');x.fillStyle=g;x.beginPath();x.arc(C,C,112*z,0,7);x.fill();x.globalCompositeOperation='source-over';
+ for(let k=0;k<5;k++){x.save();x.translate(C,C);x.scale(z,z);x.rotate(k*TAU/5);g=x.createLinearGradient(0,0,0,-62);g.addColorStop(0,'#eef2ff');g.addColorStop(1,'#7f9dff');x.fillStyle=g;x.beginPath();x.moveTo(0,-5);x.bezierCurveTo(-34,-24,-30,-62,-4,-58);x.quadraticCurveTo(0,-54,4,-58);x.bezierCurveTo(30,-62,34,-24,0,-5);x.fill();x.strokeStyle='rgba(70,90,200,.55)';x.lineWidth=1.6;x.beginPath();x.moveTo(0,-12);x.lineTo(0,-46);x.stroke();x.restore()}x.fillStyle='#fff';x.beginPath();x.arc(C,C,6*z,0,7);x.fill()}
+function write(s,cv){cv=cv||Object.assign(document.createElement('canvas'),{width:S,height:S});const x=cv.getContext('2d'),u=units(s);drawSky(x);u.forEach((_,i)=>drawRing(x,u,i));drawFlower(x,u.length);return cv}
+// a long letter: the discs one under another, in a single picture
+function scroll(s){const a=chunks(s);if(a.length==1)return write(s);const z=Math.min(1600,Math.floor(16000/a.length)),o=document.createElement('canvas');o.width=z;o.height=z*a.length;const y=o.getContext('2d'),one=document.createElement('canvas');one.width=one.height=S;y.imageSmoothingQuality='high';a.forEach((c,i)=>y.drawImage(write(c,one),0,z*i,z,z));return o}
+// ---- reading: from the picture alone
+const eye=document.createElement('canvas');eye.width=eye.height=S;const ex=eye.getContext('2d',{willReadFrequently:true});
+function readPic(img){const k=Math.round(img.height/img.width);if(k<2||Math.abs(img.height/img.width-k)>.02)return readOne(img,(img.width-Math.min(img.width,img.height))/2,(img.height-Math.min(img.width,img.height))/2,Math.min(img.width,img.height));let s='';for(let i=0;i<k;i++){const g=readOne(img,0,img.height/k*i,img.height/k);if(g==null)return null;s+=g}return s}
+function readOne(img,ox,oy,m){ex.imageSmoothingQuality='high';ex.drawImage(img,ox,oy,m,m,0,0,S,S);const d=ex.getImageData(0,0,S,S).data;
+ const lum=(a,r)=>{const p=(Math.round(C+Math.sin(a)*r)*S+Math.round(C+Math.cos(a)*r))*4;return d[p]*.299+d[p+1]*.587+d[p+2]*.114};
+ let n=0;for(let N=1;N<=MOST;N++){const G=geo(N);let ok=true;for(let i=0;i<N&&ok;i++){let b=0;for(let q=-2;q<=2;q++)for(let z=-2;z<=2;z++)b=Math.max(b,lum(G.a(i)+z/G.r(i),G.r(i)+q));ok=b>200}if(ok)n=N}
+ if(!n)return null;const G=geo(n),reach=Math.min(6,G.room*.12),v=[];
+ for(let i=0;i<n;i++)for(let k=0;k<16;k++){const m=[.3,.38,.5,.62,.7].map(f=>{let b=0;for(let q=-reach;q<=reach;q+=1)b=Math.max(b,lum(G.a(i)+(k+f)*U,G.r(i)+q));return b}).sort((a,b)=>a-b);v.push(m[1])}
+ let lo=Math.min(...v),hi=Math.max(...v);for(let j=0;j<12;j++){const t=(lo+hi)/2,A=v.filter(z=>z<=t),B=v.filter(z=>z>t);if(!A.length||!B.length)break;lo=A.reduce((a,b)=>a+b)/A.length;hi=B.reduce((a,b)=>a+b)/B.length}
+ if(hi-lo<40)return null;const t=lo+(hi-lo)*.38;let s='';for(let i=0;i<n;i++){let c=0;for(let k=0;k<16;k++)c=c*2+(v[i*16+k]>t?1:0);s+=String.fromCharCode(c)}return s}
+// ---- the page
+const cv=$('disc'),cx=cv.getContext('2d'),FIRST='道可道，非常道。名可名，非常名。';let text='',at=0,run=0;
+function say(s){$('say').textContent=s;$('say').classList.add('on');clearTimeout(say.t);say.t=setTimeout(()=>$('say').classList.remove('on'),3200)}
+function show(s,page,each){const id=++run,all=chunks(s||FIRST);at=Math.min(page||0,all.length-1);const u=units(all[at]);$('turn').innerHTML='';if(all.length>1)all.forEach((_,i)=>{const e=document.createElement('i');if(i==at)e.className='on';e.onclick=()=>show(s,i);$('turn').append(e)});
+ drawSky(cx);drawFlower(cx,u.length);let i=0;return new Promise(ok=>{(function step(){if(id!=run)return ok(false);if(i>=u.length)return ok(true);drawRing(cx,u,i);drawFlowerTop();if(each)each(at*MOST+i);i++;setTimeout(step,each?130:Math.max(24,620/u.length))})();function drawFlowerTop(){}})}
+function fit(){const t=$('t');t.style.height='28px';t.style.height=Math.min(84,t.scrollHeight)+'px'}
+let wait,comp=false;$('t').addEventListener('compositionstart',()=>comp=true);$('t').addEventListener('compositionend',()=>{comp=false;later()});$('t').addEventListener('input',()=>{fit();if(!comp)later()});
+function later(){clearTimeout(wait);wait=setTimeout(()=>{if($('t').value==text)return;const grew=$('t').value.startsWith(text);text=$('t').value;show(text,grew?1e9:0)},260)}
+const now=()=>{text=$('t').value;return text||FIRST},blob=t=>new Promise(r=>scroll(t).toBlob(r,'image/png'));
+function down(b){const a=document.createElement('a'),d=new Date(),z=v=>String(v).padStart(2,'0');a.href=URL.createObjectURL(b);a.download=`光文_${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}
+const phone=matchMedia('(hover:none)').matches;$('back').onclick=()=>$('big').classList.remove('on');
+$('save').onclick=async()=>{say('写着呢');await new Promise(r=>setTimeout(r,60));if(phone){$('pic').src=scroll(now()).toDataURL('image/jpeg',.92);$('big').classList.add('on');return}down(await blob(now()));say('在「下载」里')};
+$('copy').onclick=async()=>{const t=now();say('写着呢');try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob(t)})]);say('好了，去粘贴')}catch(e){down(await blob(t));say('在「下载」里')}};
+async function take(files){const fs=[...files].filter(f=>f.type.startsWith('image/')).sort((a,b)=>a.name.localeCompare(b.name,'zh',{numeric:true}));if(!fs.length)return;let s='';for(const f of fs){const g=readPic(await createImageBitmap(f));if(g==null)return say('这张没认出来，要原图，别裁边');s+=g}
+ clearTimeout(wait);text=s;$('t').value='';fit();const all=chunks(s);for(let p=0;p<all.length;p++)if(!await show(s,p,i=>{$('t').value=s.slice(0,i+1);fit()}))return}
+$('read').onclick=()=>$('f').click();$('f').onchange=e=>{take(e.target.files);e.target.value=''};
+addEventListener('paste',e=>{const f=[...e.clipboardData.files];if(f.length){e.preventDefault();take(f)}});
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('over')});addEventListener('dragleave',()=>document.body.classList.remove('over'));addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('over');take(e.dataTransfer.files)});
+$('who').onclick=()=>$('card').classList.add('on');$('card').onclick=()=>$('card').classList.remove('on');
+show('');if(!phone)$('t').focus();setTimeout(()=>say('一圈一个字，从外往里念'),900);
+</script></body></html>

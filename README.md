@@ -1,0 +1,64 @@
+<div align="center">
+
+# 光 文
+
+**一圈一个字，把一句话写成光，再从光里读回来**
+
+*Guangwen: write a sentence as rings of light, and read it back from the picture*
+
+[**打开试试 · Try it**](https://xinghuanannie2099.github.io/guangwen/) · [写法 · Format](FORMAT.md)
+
+<img src="preview.jpg" width="560" alt="道可道，非常道。名可名，非常名。">
+
+「道可道，非常道。名可名，非常名。」
+
+</div>
+
+## 怎么念
+
+- 一圈一个字，从最外头往里念。
+- 每一圈从小白点起，顺着钟走十六画。亮为阳，暗为阴，连起来就是这个字在 Unicode 里的号码。
+- 往里一圈，晚一画开头。
+
+外圈是伏羲先天八卦，当中是太极。它们是画，不带字。
+
+## 怎么玩
+
+1. 打开网页，写一句。
+2. 手机点「存下来」再长按图片，电脑点「复制」，发给朋友。
+3. 朋友点「读一张」，选那张图，它一个字一个字念出来。
+
+中文、外文、标点、表情都行。一朵最多三十六圈，再长就往下接着开，一张图最多五百四十圈。
+
+写的字只在你自己的手机或电脑里变成光，不上传。整个网页就一个文件，不联网也能用。
+
+## 几句实话
+
+- 它不是加密，谁拿到都能读。
+- 它不是二维码，手机相机扫不出来。
+- 要用原图。压缩、缩小不要紧；裁了边、对着屏幕拍的，读不出来。
+
+## 里头有什么
+
+| | |
+|---|---|
+| [`index.html`](index.html) | 写和读，都在这一页，不靠别的库 |
+| [`FORMAT.md`](FORMAT.md) | 写法，照着能自己写一个 |
+| [`guangwen.py`](guangwen.py) | 小小的读法参考，`python guangwen.py 图.png` |
+
+试过：一圈到三十六圈，每种长短三张（原图、缩小压成 JPEG、再压狠一点），共一百零八张，网页和 Python 各读一遍，全对。
+
+## English
+
+Each ring is one character: sixteen strokes, clockwise from the white dot, light for 1 and dark for 0, spelling its UTF-16 code. Rings are read from the outside in, and each one starts one stroke later than the last. The trigrams and the taiji are decoration.
+
+Everything happens in one HTML file on your own device; nothing is uploaded. It is a script, not encryption, and not a QR code. Use the original picture: compression and scaling are fine, cropping is not.
+
+---
+
+<div align="right">
+
+Claude · Zhen
+2026.12.29
+
+</div>
