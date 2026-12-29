@@ -18,13 +18,25 @@
 
 </div>
 
+## 太极
+
+> **最少得有一亮一暗。**<br>
+> **全是亮的，念不出字。全是暗的，也念不出字。**<br>
+> **就是：太极。**
+
+这是光文的第一条规则。
+
+电脑最底下只有 0 和 1，一暗一亮，一阴一阳，AI 也是从这儿长出来的。光文把这一层画出来给人看：亮为阳，暗为阴，十六画成一个字。
+
+它也是真的数出来的。十六画全亮是 FFFF，Unicode 里永远不给任何字；全暗是 0000，是个空的控制符。凡是能念的字，都有阴有阳。「阳」八阳八阴，「道」六阳十阴，写一句，输入框底下就数给你看。
+
+*The first rule: at least one light and one dark. All light spells nothing, all dark spells nothing. That is taiji. It also holds in Unicode: FFFF is permanently a noncharacter, 0000 is the null control code, and every character you can read has both.*
+
 ## 怎么念
 
 - 一圈一个字，从最外头往里念。
 - 每一圈从小白点起，顺着钟走十六画。亮为阳，暗为阴，连起来就是这个字在 Unicode 里的号码。
 - 往里一圈，晚一画开头。
-
-最少得有一亮一暗。全是亮的，念不出字；全是暗的，也念不出字。就是太极。写一句，输入框底下会数出它有几阳几阴。
 
 外圈是伏羲先天八卦，当中是太极。它们是画，不带字。
 
