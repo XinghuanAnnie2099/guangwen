@@ -4,6 +4,18 @@
 
 *Version 1. Everything needed to write your own encoder or decoder.*
 
+## 第一条 · The first rule
+
+> 最少得有一亮一暗。
+> 全是亮的，念不出字。全是暗的，也念不出字。
+> 就是太极。
+
+*At least one light and one dark. All light spells nothing; all dark spells nothing.*
+
+这一条在 Unicode 里也成立：十六画全亮是 FFFF，标准里永远不给任何字；全暗是 0000，是个空的控制符。凡是能念的字，都有亮有暗。
+
+*It holds in Unicode as well: FFFF is permanently a noncharacter, and 0000 is the null control code. Every character you can read has both.*
+
 ## 一个字 · One character
 
 | | |
