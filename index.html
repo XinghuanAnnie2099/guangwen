@@ -604,6 +604,440 @@ function readLetter(image) {
 }
 
 /* ------------------------------------------------------------------ *
+ *  Reading a screenshot: cropped, with something around it, off centre, shrunk
+ *
+ *  1. Every stroke is an arc around one point, so the edges can vote for that point.
+ *  2. From there sixteen rays look for the white dots: how many rings, and how large?
+ *  3. The disc is squared up and handed to readDisc.
+ *  4. The answer counts only if every stroke can prove itself. Better no answer than a wrong one.
+ * ------------------------------------------------------------------ */
+
+const RAYS = 48;
+const COS = Float64Array.from({ length: RAYS }, (_, i) => Math.cos(i * TURN / RAYS));
+const SIN = Float64Array.from({ length: RAYS }, (_, i) => Math.sin(i * TURN / RAYS));
+const heartOf = rings => 58 * Math.min(2.1, geometry(rings).inner / 123.5);      // radius of the figure in the middle
+const quantile = (list, q) => list.slice().sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(q * list.length))];
+
+// A grey copy of part of a picture, its shorter side at most `size` pixels, to look around in.
+function greyCopy(image, left, top, w, h, size) {
+  const scale = Math.min(1, size / Math.min(w, h));
+  const width = Math.max(8, Math.round(w * scale));
+  const height = Math.max(8, Math.round(h * scale));
+  const ctx = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(image, left, top, w, h, 0, 0, width, height);
+  const { data } = ctx.getImageData(0, 0, width, height);
+  const grey = new Uint8Array(width * height);
+  for (let i = 0, p = 0; i < grey.length; i++, p += 4) grey[i] = data[p] * 0.299 + data[p + 1] * 0.587 + data[p + 2] * 0.114;
+  return { width, height, grey, left, top, scale };
+}
+
+// Walk uphill: change one number at a time, by smaller and smaller steps.
+function climb(point, step, least, score) {
+  let best = score(point);
+  for (; step >= least; step /= 2) {
+    for (let moved = true, tries = 0; moved && tries < 12; tries++) {
+      moved = false;
+      for (let axis = 0; axis < point.length; axis++) {
+        for (const way of [-step, step]) {
+          const next = point.slice();
+          next[axis] += way;
+          const value = score(next);
+          if (value <= best) continue;
+          best = value;
+          point = next;
+          moved = true;
+          break;
+        }
+      }
+    }
+  }
+  return point;
+}
+
+// Lines square to the edges of all strokes cross in the centre: the best crossings, best first.
+function* likelyCentres({ width, height, grey }) {
+  let edges = [];
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const p = y * width + x;
+      const a = grey[p + 1 + width] - grey[p - 1 - width];
+      const b = grey[p + 1 - width] - grey[p - 1 + width];
+      const dx = 2 * (grey[p + 1] - grey[p - 1]) + a + b;
+      const dy = 2 * (grey[p + width] - grey[p - width]) + a - b;
+      const length = Math.sqrt(dx * dx + dy * dy);
+      if (length > 160) edges.push([x, y, dx / length, dy / length]);
+    }
+  }
+  const skip = edges.length / 9000;                                              // enough of them, evenly taken
+  if (skip > 1) edges = Array.from({ length: 9000 }, (_, i) => edges[Math.floor(i * skip)]);
+
+  const votes = new Int32Array(width * height);
+  const far = Math.floor(Math.max(width, height) / 2);
+  for (const [x, y, dx, dy] of edges) {
+    for (const way of [-1, 1]) {
+      for (let t = 5; t < far; t++) {
+        const px = Math.floor(x + dx * t * way + 0.5);
+        const py = Math.floor(y + dy * t * way + 0.5);
+        if (px < 0 || py < 0 || px >= width || py >= height) break;
+        votes[py * width + px]++;
+      }
+    }
+  }
+  const sums = new Int32Array(width * height);
+  for (let y = 2; y < height - 2; y++) {
+    for (let x = 2; x < width - 2; x++) {
+      const p = y * width + x;
+      for (let q = p - 2 * width; q <= p + 2 * width; q += width) sums[p] += votes[q - 2] + votes[q - 1] + votes[q] + votes[q + 1] + votes[q + 2];
+    }
+  }
+  const seen = [];
+  for (let i = 0; i < 6; i++) {
+    let best = 0;
+    for (let p = 1; p < sums.length; p++) if (sums[p] > sums[best]) best = p;
+    if (!sums[best]) return;
+    const x = best % width;
+    const y = Math.floor(best / width);
+    for (let j = Math.max(0, y - 8); j <= Math.min(height - 1, y + 8); j++) sums.fill(0, j * width + Math.max(0, x - 8), j * width + Math.min(width, x + 9));
+    const centre = sharpenCentre(edges, x, y);
+    if (seen.some(other => Math.hypot(other[0] - centre[0], other[1] - centre[1]) < 1.5)) continue;
+    seen.push(centre);
+    yield centre;
+  }
+}
+
+// Seen from the true centre, edges pile up at a few distances: outer edges on one pile, inner edges on another.
+function sharpenCentre(edges, x, y) {
+  const near = [];
+  for (const [ex, ey, dx, dy] of edges) {
+    const far = Math.sqrt((ex - x) * (ex - x) + (ey - y) * (ey - y));
+    const off = Math.abs(dx * (ey - y) - dy * (ex - x));                         // how far its line misses the centre
+    if (far > 5 && off < 3 + far * 0.15) near.push([ex, ey, dx * (ex - x) + dy * (ey - y) > 0 ? 0 : 1200]);
+  }
+  const piles = new Float64Array(2400);
+  const score = ([cx, cy]) => {
+    piles.fill(0);
+    for (const [ex, ey, pile] of near) {
+      const far = Math.sqrt((ex - cx) * (ex - cx) + (ey - cy) * (ey - cy));
+      const bin = Math.floor(far);
+      piles[pile + bin] += bin + 1 - far;
+      piles[pile + bin + 1] += far - bin;
+    }
+    let sum = 0;
+    for (const v of piles) sum += v * v;
+    return sum;
+  };
+  let best = [x, y];                                                             // close rings make many small hills: try every pixel first
+  let most = 0;
+  for (let j = -5; j <= 5; j++) {
+    for (let i = -5; i <= 5; i++) {
+      const value = score([x + i, y + j]);
+      if (value > most) {
+        most = value;
+        best = [x + i, y + j];
+      }
+    }
+  }
+  return climb(best, 0.5, 0.1, score);
+}
+
+// Which numbers of rings have all their white dots in place, and at what size? Most rings first.
+function fittingRings({ width, height, grey }, cx, cy) {
+  const far = Math.floor(Math.min(cx, cy, width - 1 - cx, height - 1 - cy)) * 2; // counted in half pixels
+  if (far < 80) return [];
+  const rays = [];
+  for (let k = 0; k < STROKES; k++) {
+    const dx = Math.sin(k * STROKE);
+    const dy = -Math.cos(k * STROKE);
+    const ray = new Uint8Array(far + 1);
+    for (let j = 0; j <= far; j++) {
+      for (let side = -1.5; side <= 1.5; side += 0.75) {
+        const px = Math.floor(cx + dx * j / 2 - dy * side + 0.5);
+        const py = Math.floor(cy + dy * j / 2 + dx * side + 0.5);
+        if (px >= 0 && py >= 0 && px < width && py < height) ray[j] = Math.max(ray[j], grey[py * width + px]);
+      }
+    }
+    rays.push(ray);
+  }
+  // The figure in the middle is bright with a dim ring around it, and that already tells the size.
+  const quarter = [];                                                            // a quarter of the circle is at least this bright
+  const tenth = [];
+  for (let j = 0; j <= far * 0.6; j++) {
+    const circle = Array.from(COS, (c, k) => grey[Math.floor(cy + SIN[k] * j / 2 + 0.5) * width + Math.floor(cx + c * j / 2 + 0.5)]).sort((a, b) => b - a);
+    quarter.push(circle[12]);
+    tenth.push(circle[4]);
+  }
+  const fits = [];
+  for (let rings = MAX_RINGS; rings >= 1; rings--) {
+    const { room, radius } = geometry(rings);
+    const outer = radius(0);
+    const good = [];
+    for (let size = 80; size <= far; size++) {
+      const k = size / outer;                                                    // half pixels per unit of the format
+      if (room * k < 4) continue;
+      const circle = f => Math.floor(heartOf(rings) * k * f + 0.5);
+      const inside = Math.min(quarter[circle(0.55)], quarter[circle(0.7)], quarter[circle(0.85)]);
+      if (Math.max(tenth[circle(1.15)], tenth[circle(1.3)]) > inside * 0.82) continue;
+      const gap = Math.max(2, Math.floor(Math.min(room / 2, 24) * k + 0.5));
+      let sum = 0;
+      let i = 0;
+      for (; i < rings; i++) {
+        const ray = rays[i % STROKES];
+        const j = Math.floor(radius(i) * k + 0.5);
+        const dot = Math.max(ray[j - 1], ray[j], ray[Math.min(far, j + 1)]);
+        if (dot < inside * 0.55) break;
+        sum += 1 - (ray[j - gap] + ray[Math.min(far, j + gap)]) / 2 / dot;
+      }
+      if (i === rings && sum / rings > 0.25) good.push({ rings, size: size / 2, score: sum / rings });
+    }
+    good.sort((a, b) => b.score - a.score);
+    const kept = [];
+    for (const fit of good) if (kept.length < 2 && kept.every(other => Math.abs(other.size - fit.size) > 6)) kept.push(fit);
+    fits.push(...kept);
+  }
+  return fits;
+}
+
+// Slide and stretch until the rings lie exactly on the light.
+function settle({ width, height, grey }, cx, cy, { rings, size }) {
+  const { room, radius } = geometry(rings);
+  const outer = radius(0);
+  const light = (x, y) => {
+    const px = Math.floor(x);
+    const py = Math.floor(y);
+    if (px < 0 || py < 0 || px >= width - 1 || py >= height - 1) return 0;
+    const p = py * width + px;
+    const fx = x - px;
+    const fy = y - py;
+    return (grey[p] * (1 - fx) + grey[p + 1] * fx) * (1 - fy) + (grey[p + width] * (1 - fx) + grey[p + width + 1] * fx) * fy;
+  };
+  const gap = Math.min(room / 2, 20);
+  const spots = [];
+  const add = (turn, r, weight) => {
+    const c = Math.cos(turn * STROKE - Math.PI / 2);
+    const s = Math.sin(turn * STROKE - Math.PI / 2);
+    spots.push([c * r, s * r, weight], [c * (r - gap), s * (r - gap), -weight / 2], [c * (r + gap), s * (r + gap), -weight / 2]);
+  };
+  for (let i = 0; i < rings; i++) {
+    add(i, radius(i), 4);                                                        // the white dot weighs most
+    for (let k = 0; k < STROKES; k++) for (const f of [0.35, 0.5, 0.65]) add(k + f, radius(i), 1);
+  }
+  const [x, y, s] = climb([cx, cy, size], 1, 0.1, ([x, y, s]) => {
+    let sum = 0;
+    for (const [dx, dy, weight] of spots) sum += light(x + dx * s / outer, y + dy * s / outer) * weight;
+    return sum;
+  });
+  let faintest = 255;                                                            // of the white dots
+  for (let i = 0; i < rings; i++) {
+    const r = radius(i) * s / outer;
+    let dot = 0;
+    for (const a of [-0.7, 0, 0.7]) for (const b of [-0.7, 0, 0.7]) dot = Math.max(dot, light(x + Math.sin(i * STROKE) * r + a, y - Math.cos(i * STROKE) * r + b));
+    faintest = Math.min(faintest, dot);
+  }
+  return { x, y, side: SIZE * s / outer, faintest };
+}
+
+// Is the taiji in the middle the right way up? 1 yes, -1 no, 0 it is some other figure.
+// `rim` holds the brightness of 32 points close to its rim, clockwise from the top.
+function upright(rim) {
+  if (quantile(rim, 0.25) > quantile(rim, 0.75) * 0.5) return 0;
+  return Math.max(...rim.slice(4, 19)) < Math.min(...rim.slice(21), ...rim.slice(0, 2)) ? 1 : -1;
+}
+
+// What speaks for a text that readDisc has just read? Looks once more at the same picture.
+function evidence(text) {
+  const { data } = eye.getImageData(0, 0, SIZE, SIZE);
+  const light = (angle, radius) => {
+    const [px, py] = at(angle, radius);
+    const p = (Math.round(py) * SIZE + Math.round(px)) * 4;
+    return data[p] * 0.299 + data[p + 1] * 0.587 + data[p + 2] * 0.114;
+  };
+  const around = (angle, radius, d) => {
+    let best = 0;
+    for (let a = -d; a <= d; a += 2) for (let b = -d; b <= d; b += 2) best = Math.max(best, light(angle + a / radius, radius + b));
+    return best;
+  };
+  // A small dot is brighter than the ground next to it.
+  const speck = (angle, r) => around(angle, r, 2) - (light(angle - 9 / r, r - 7) + light(angle + 9 / r, r - 7) + light(angle - 9 / r, r + 7) + light(angle + 9 / r, r + 7)) / 4;
+
+  const rings = text.length;
+  const { room, inner, radius, start } = geometry(rings);
+  const reach = Math.min(6, room * 0.12);
+  const beside = Math.min(room / 2, 14);
+  const gap = Math.min(room / 2, 24);
+  const dots = [];
+  const lit = [];
+  const dark = [];
+  const between = [];
+  const faint = [];                                                              // how clear the faint dots of dark strokes are
+  let stand = 255;                                                               // how far the white dots stand out
+  let edge = 255;                                                                // how sharply light strokes end sideways
+  unitsOf(text).forEach((unit, i) => {
+    const r = radius(i);
+    const dot = around(start(i), r, 4);
+    dots.push(dot);
+    stand = Math.min(stand, dot - around(start(i), r - gap, 1), dot - around(start(i), r + gap, 1));
+    [...bitsOf(unit)].forEach((bit, k) => {
+      const angles = [0.3, 0.38, 0.62, 0.7].map(f => start(i) + (k + f) * STROKE);
+      const looks = angles.map(angle => {
+        let best = 0;
+        for (let d = -reach; d <= reach; d++) best = Math.max(best, light(angle, r + d));
+        return best;
+      });
+      if (bit === '1') {
+        lit.push(Math.min(...looks));
+        edge = Math.min(edge, quantile(angles.map((angle, q) => looks[q] - Math.max(light(angle, r - beside), light(angle, r + beside))), 0.25));
+      } else {
+        dark.push(Math.max(...looks));
+        faint.push(speck(start(i) + (k + 0.5) * STROKE, r));
+      }
+      if (k && i < rings - 1) for (const f of [0.2, 0.5, 0.8]) between.push(light(start(i) + (k + f) * STROKE, r - room / 2));
+    });
+  });
+
+  const heart = heartOf(rings);
+  const circle = f => Array.from({ length: 32 }, (_, k) => light((k + 0.5) * TURN / 32 - Math.PI / 2, heart * f));
+  // Signs of another ring, further in or further out, that the text says nothing about.
+  let stray = 0;
+  for (let r = heart * 1.25; r < 890; r += 3) {
+    if (r > inner - room * 0.4 && r < radius(0) + room * 0.4) continue;
+    let signs = 0;
+    for (let k = 0; k < STROKES; k++) {
+      const angle = (k + 0.5) * STROKE;
+      if (speck(angle, r) > 25 || light(angle, r) - Math.max(light(angle, r - 22), light(angle, r + 22)) > 60) signs++;
+    }
+    stray = Math.max(stray, signs);
+  }
+  // Something bright right outside the outermost ring may be lying on top of it.
+  let rim = 0;
+  for (let k = 0; k < 96; k++) if ([14, 16, 18, 20, 22].some(d => light(k * TURN / 96, radius(0) + d) > quantile(dots, 0.5) * 0.7)) rim++;
+  return {
+    white: quantile(dots, 0.5),
+    stand,
+    edge,
+    faint: Math.min(...faint),
+    usual: quantile(faint, 0.5),
+    gap: Math.min(...lit) - Math.max(...dark),
+    between: between.length ? quantile(between, 0.98) : 0,
+    inside: Math.min(...[0.6, 0.8, 0.85, 0.92].map(f => quantile(circle(f), 0.75))),
+    outside: Math.max(...[1.1, 1.18, 1.3].map(f => quantile(circle(f), 0.9))),
+    stray,
+    rim,
+    way: upright(circle(0.85)),
+  };
+}
+
+// Is there a disc of that many rings at all, with its middle in the middle?
+function isDisc(e) {
+  return e.stand > e.white * 0.3 && e.inside > e.white * 0.6 && e.outside < e.white * 0.7 && e.outside < e.inside * 0.82
+    && e.between < e.white * 0.5 && e.stray < 11 && e.way >= 0 && e.gap > 0;
+}
+
+// And is every stroke beyond doubt? A light one shines all along and ends sideways, a dark one shows its faint dot,
+// and nothing touches the outermost ring.
+// One or two white dots do not say which way is up, so then the taiji has to.
+const isCertain = (e, rings) => isDisc(e) && e.gap > 10 && e.edge > 20 && e.faint > 10 && e.faint > e.usual * 0.35 && e.rim < 3 && (e.way > 0 || rings > 2);
+
+// Read the disc around one point of a grey copy.
+let desk = null;
+function readAround(image, view, cx, cy) {
+  if (!desk) desk = blankCanvas(SIZE).getContext('2d', { willReadFrequently: true });
+  for (const fit of fittingRings(view, cx, cy).slice(0, 4)) {
+    const place = settle(view, cx, cy, fit);
+    const side = place.side / view.scale;
+    const x = view.left + (place.x + 0.5) / view.scale;
+    const y = view.top + (place.y + 0.5) / view.scale;
+    // the disc alone, square, on a dark ground, and as bright as it was drawn
+    desk.globalCompositeOperation = 'source-over';
+    desk.globalAlpha = 1;
+    desk.fillStyle = '#130f3a';
+    desk.fillRect(0, 0, SIZE, SIZE);
+    desk.imageSmoothingQuality = 'high';
+    desk.drawImage(image, x - side / 2, y - side / 2, side, side, 0, 0, SIZE, SIZE);
+    desk.globalCompositeOperation = 'lighter';
+    desk.globalAlpha = Math.min(1, Math.max(0, 250 / Math.max(1, place.faintest) - 1));
+    if (desk.globalAlpha > 0.01) desk.drawImage(image, x - side / 2, y - side / 2, side, side, 0, 0, SIZE, SIZE);
+    const text = readDisc(desk.canvas, 0, 0, SIZE);
+    if (text !== null && text.length === fit.rings && isCertain(evidence(text), fit.rings)) return { x, y, side, text };
+  }
+  return null;
+}
+
+// A disc that could not be read still shows a bright middle in an even glow.
+function looksLikeDisc({ width, height, grey, scale }, cx, cy, side) {
+  const unit = side / SIZE * scale;
+  const circle = r => Array.from(COS, (c, k) => {
+    const px = Math.floor(cx + c * r * unit + 0.5);
+    const py = Math.floor(cy + SIN[k] * r * unit + 0.5);
+    return px >= 0 && py >= 0 && px < width && py < height ? grey[py * width + px] : 0;
+  });
+  return [58, 68, 79, 89, 99, 110, 122].some(heart => {
+    const glow = circle(heart * 1.4);
+    return quantile(circle(heart * 0.7), 0.75) > 130 && quantile(glow, 0.9) - quantile(glow, 0.1) < 40 && quantile(glow, 0.5) > 40 && quantile(glow, 0.5) < 130;
+  });
+}
+
+const BROKEN = /[\0-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?:^|[^\ud800-\udbff])[\udc00-\udfff]/;
+
+async function findLetter(image) {
+  const { width, height } = image;
+  const w = Math.min(width, height * 2.2);                                       // one disc is enough to begin with
+  const h = Math.min(height, width * 2.2);
+  const rough = greyCopy(image, (width - w) / 2, 0, w, h, 440);
+  const fine = greyCopy(image, (width - w) / 2, 0, w, h, 1000);
+  const zoom = fine.width / rough.width;
+  const began = performance.now();
+  let first = null;
+  for (const [x, y] of likelyCentres(rough)) {
+    first = readAround(image, fine, (x + 0.5) * zoom - 0.5, (y + 0.5) * zoom - 0.5);
+    if (first) break;
+    if (performance.now() - began > 1200) break;                                 // nobody should wait for ever
+    await pause(0);                                                              // let the page breathe
+  }
+  if (!first) return null;
+
+  // A long letter has more discs of the same size above and below.
+  const discs = [first];
+  for (const way of [-1, 1]) {
+    for (;;) {
+      const last = way < 0 ? discs[0] : discs[discs.length - 1];
+      const { x, side } = last;
+      const y = last.y + way * side;
+      if (y < side * 0.1 || y > height - side * 0.1) break;
+      await pause(0);
+      const left = Math.max(0, x - side / 2);
+      const top = Math.max(0, y - side / 2);
+      const view = greyCopy(image, left, top, Math.min(width, x + side / 2) - left, Math.min(height, y + side / 2) - top, 1000);
+      const cx = (x - left) * view.scale - 0.5;
+      const cy = (y - top) * view.scale - 0.5;
+      const next = readAround(image, view, cx, cy);
+      if (!next) {
+        if (looksLikeDisc(view, cx, cy, side)) return null;                      // half a letter is not a letter
+        break;
+      }
+      if (way < 0) discs.unshift(next);
+      else discs.push(next);
+    }
+  }
+  if (discs.slice(0, -1).some(disc => disc.text.length < MAX_RINGS)) return null;
+  const text = discs.map(disc => disc.text).join('');
+  return BROKEN.test(text) ? null : text;
+}
+
+// readLetter trusts that the picture is whole. In a cropped one it may take a few stray lights for a short text.
+function wasWhole(image) {
+  const { width, height } = image;
+  const discs = Math.round(height / width);
+  const long = discs > 1 && Math.abs(height / width - discs) <= 0.02;
+  const side = long ? height / discs : Math.min(width, height);
+  for (let i = 0; i < (long ? discs : 1); i++) {
+    const text = readDisc(image, long ? 0 : (width - side) / 2, long ? side * i : (height - side) / 2, side);
+    if (text === null || !isDisc(evidence(text))) return false;
+  }
+  return true;
+}
+
+/* ------------------------------------------------------------------ *
  *  The page
  * ------------------------------------------------------------------ */
 
@@ -723,9 +1157,15 @@ async function take(files) {
   if (!pictures.length) return;
   let text = '';
   for (const file of pictures) {
-    const part = readLetter(await createImageBitmap(file));
+    const image = await createImageBitmap(file);
+    let part = readLetter(image);
+    if (part === null || !wasWhole(image)) {
+      toast('不是整张原图，在里头找圆');
+      await pause(60);
+      part = await findLetter(image);
+    }
     if (part === null) {
-      toast('这张没认出来，要原图，别裁边');
+      toast('这张没认出来，最外一圈要完整，图要清楚');
       return;
     }
     text += part;

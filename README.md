@@ -65,7 +65,7 @@
 
 - 它不是加密，谁拿到都能读。
 - 它不是二维码，手机相机扫不出来。
-- 要用原图。压缩、缩小不要紧；裁了边、对着屏幕拍的，读不出来。
+- 原图最好。压缩、缩小不要紧；裁了边的、四边多出一截的截图也能读，只要最外一圈还完整。对着屏幕拍的、歪着的，读不出来。认不准的时候它就说没认出来，不乱念。
 
 ## 里头有什么
 
@@ -85,7 +85,7 @@
 
 Each ring is one character: sixteen strokes, clockwise from the white dot, light for 1 and dark for 0, spelling its UTF-16 code. Rings are read from the outside in, and each one starts one stroke later than the last. The trigrams and the taiji are decoration.
 
-Everything happens in one HTML file on your own device; nothing is uploaded. It is a script, not encryption, and not a QR code. Use the original picture: compression and scaling are fine, cropping is not.
+Everything happens in one HTML file on your own device; nothing is uploaded. It is a script, not encryption, and not a QR code. The original picture is best. Compression and scaling are fine, and so are screenshots with cropped or extra edges, as long as the outermost ring is complete. Photos of a screen and tilted pictures cannot be read. When in doubt it says so instead of guessing.
 
 MIT licensed. Use it, change it, make something of it.
 

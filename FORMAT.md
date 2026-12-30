@@ -64,5 +64,5 @@ radius(i) = inner + step * (n - 1 - i)
 
 ## 它不能做的 · Limits
 
-- 没有纠错。压缩、缩小不怕，裁边、歪着拍不行。 No error correction. Compression and scaling are fine; cropping, rotation and photos of a screen are not.
+- 没有纠错。压缩、缩小不怕；裁了边或多带一截的，只要最外一圈完整，读法会自己找圆心。歪着拍、对着屏幕拍不行。 No error correction. Compression and scaling are fine. Cropped or padded screenshots work as long as the outermost ring is complete: the reader finds the centre by itself. Rotation and photos of a screen are not supported.
 - 不是加密。 Not encryption.
